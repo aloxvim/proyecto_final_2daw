@@ -191,10 +191,13 @@ $qualityName = $qualityController->getQualityById($serie['id_quality']);
                     </div>
                 <?php endif; ?>
 
-                <!-- Botón para ir a la pantalla de edición -->
+                <!-- Botones para ir a la pantalla de edición y exportar la ficha a PDF -->
                 <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-4">
                     <a href="edit_serie.php?id=<?php echo $serie['id_serie']; ?>" class="btn btn-warning me-md-2">
                         <i class="bi bi-pencil-square"></i> Editar
+                    </a>
+                    <a href="export_serie_pdf.php?id=<?php echo $serie['id_serie']; ?>" class="btn btn-primary me-md-2">
+                        <i class="bi bi-file-earmark-pdf"></i> Exportar PDF
                     </a>
                 </div>
             </main>
