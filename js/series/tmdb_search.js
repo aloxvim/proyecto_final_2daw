@@ -1,6 +1,31 @@
 const TMDB_API_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
 
+const TMDB_MSG_SIN_CLAVE = 'No hay ninguna clave de TMDB configurada (TMDB_API_KEY en php/config.php), así que la búsqueda automática no está disponible. Puedes rellenar el formulario a mano.';
+const TMDB_MSG_CLAVE_INVALIDA = 'La clave de TMDB configurada no es válida o ha caducado. Revisa TMDB_API_KEY en php/config.php.';
+
+/**
+ * Error de configuración de TMDB: su mensaje se muestra tal cual, sin el prefijo genérico
+ */
+class TMDbConfigError extends Error {}
+
+/**
+ * Comprobar que hay una clave de TMDB configurada antes de hacer peticiones
+ */
+function tmdbClaveConfigurada() {
+    return typeof TMDB_API_KEY === 'string' && TMDB_API_KEY.trim() !== '';
+}
+
+/**
+ * Leer la respuesta de TMDB distinguiendo una clave inválida (401) de una búsqueda sin resultados
+ */
+function tmdbLeerRespuesta(response) {
+    if (response.status === 401) {
+        throw new TMDbConfigError(TMDB_MSG_CLAVE_INVALIDA);
+    }
+    return response.json();
+}
+
 /**
  * Buscar series en TMDb API (en español)
  */
@@ -13,6 +38,11 @@ function searchTMDb() {
         return;
     }
 
+    if (!tmdbClaveConfigurada()) {
+        showTMDbError(TMDB_MSG_SIN_CLAVE);
+        return;
+    }
+
     // Mostrar loading
     showTMDbLoading(true);
     hideTMDbError();
@@ -20,7 +50,7 @@ function searchTMDb() {
 
     // Hacer petición a TMDb API en español para SERIES
     fetch(`${TMDB_API_URL}/search/tv?api_key=${TMDB_API_KEY}&language=es-ES&query=${encodeURIComponent(searchTerm)}`)
-        .then(response => response.json())
+        .then(tmdbLeerRespuesta)
         .then(data => {
             showTMDbLoading(false);
 
@@ -32,7 +62,7 @@ function searchTMDb() {
         })
         .catch(error => {
             showTMDbLoading(false);
-            showTMDbError('Error al conectar con TMDb: ' + error.message);
+            showTMDbError(error instanceof TMDbConfigError ? error.message : 'Error al conectar con TMDb: ' + error.message);
             console.error('Error:', error);
         });
 }
@@ -94,7 +124,7 @@ function selectTMDbSerie(serieId) {
 
     // Obtener detalles completos de la serie EN ESPAÑOL
     fetch(`${TMDB_API_URL}/tv/${serieId}?api_key=${TMDB_API_KEY}&language=es-ES`)
-        .then(response => response.json())
+        .then(tmdbLeerRespuesta)
         .then(data => {
             showTMDbLoading(false);
             fillSerieForm(data);
@@ -110,7 +140,7 @@ function selectTMDbSerie(serieId) {
         })
         .catch(error => {
             showTMDbLoading(false);
-            showTMDbError('Error al obtener detalles: ' + error.message);
+            showTMDbError(error instanceof TMDbConfigError ? error.message : 'Error al obtener detalles: ' + error.message);
             console.error('Error:', error);
         });
 }

@@ -1,6 +1,31 @@
 const TMDB_API_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500'; // Para posters
 
+const TMDB_MSG_SIN_CLAVE = 'No hay ninguna clave de TMDB configurada (TMDB_API_KEY en php/config.php), así que la búsqueda automática no está disponible. Puedes rellenar el formulario a mano.';
+const TMDB_MSG_CLAVE_INVALIDA = 'La clave de TMDB configurada no es válida o ha caducado. Revisa TMDB_API_KEY en php/config.php.';
+
+/**
+ * Error de configuración de TMDB: su mensaje se muestra tal cual, sin el prefijo genérico
+ */
+class TMDbConfigError extends Error {}
+
+/**
+ * Comprobar que hay una clave de TMDB configurada antes de hacer peticiones
+ */
+function tmdbClaveConfigurada() {
+    return typeof TMDB_API_KEY === 'string' && TMDB_API_KEY.trim() !== '';
+}
+
+/**
+ * Leer la respuesta de TMDB distinguiendo una clave inválida (401) de una búsqueda sin resultados
+ */
+function tmdbLeerRespuesta(response) {
+    if (response.status === 401) {
+        throw new TMDbConfigError(TMDB_MSG_CLAVE_INVALIDA);
+    }
+    return response.json();
+}
+
 /**
  * Buscar películas en TMDb API (en español)
  */
@@ -13,6 +38,11 @@ function searchOMDb() {
         return;
     }
 
+    if (!tmdbClaveConfigurada()) {
+        showOMDbError(TMDB_MSG_SIN_CLAVE);
+        return;
+    }
+
     // Mostrar loading
     showOMDbLoading(true);
     hideOMDbError();
@@ -20,7 +50,7 @@ function searchOMDb() {
 
     // Hacer petición a TMDb API en español
     fetch(`${TMDB_API_URL}/search/movie?api_key=${TMDB_API_KEY}&language=es-ES&query=${encodeURIComponent(searchTerm)}`)
-        .then(response => response.json())
+        .then(tmdbLeerRespuesta)
         .then(data => {
             showOMDbLoading(false);
 
@@ -32,7 +62,7 @@ function searchOMDb() {
         })
         .catch(error => {
             showOMDbLoading(false);
-            showOMDbError('Error al conectar con TMDb: ' + error.message);
+            showOMDbError(error instanceof TMDbConfigError ? error.message : 'Error al conectar con TMDb: ' + error.message);
             console.error('Error:', error);
         });
 }
@@ -94,7 +124,7 @@ function selectOMDbMovie(movieId) {
 
     // Obtener detalles completos de la película en español
     fetch(`${TMDB_API_URL}/movie/${movieId}?api_key=${TMDB_API_KEY}&language=es-ES&append_to_response=credits`)
-        .then(response => response.json())
+        .then(tmdbLeerRespuesta)
         .then(data => {
             showOMDbLoading(false);
             fillMovieForm(data);
@@ -110,7 +140,7 @@ function selectOMDbMovie(movieId) {
         })
         .catch(error => {
             showOMDbLoading(false);
-            showOMDbError('Error al obtener detalles: ' + error.message);
+            showOMDbError(error instanceof TMDbConfigError ? error.message : 'Error al obtener detalles: ' + error.message);
             console.error('Error:', error);
         });
 }
