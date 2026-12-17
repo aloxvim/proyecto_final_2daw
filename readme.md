@@ -96,13 +96,19 @@ En España no es ilegal hacer una copia de seguridad **personal** de un DVD comp
 
 Los pósters y las fotos de perfil se guardan en `img/portadas_peliculas`, `img/portadas_series` e `img/avatares_usuarios`. Al clonar el repositorio estas carpetas pertenecen a tu usuario, pero PHP se ejecuta como el usuario del servidor web, que no puede escribir en ellas, así que la subida de imágenes falla.
 
-Para solucionarlo, ejecuta desde la raíz del proyecto:
+Para solucionarlo, ejecuta desde la raíz del proyecto (no necesita `sudo`, basta con ser el propietario de las carpetas):
 
 ```bash
-sudo chown -R www-data:www-data img/portadas_peliculas img/portadas_series img/avatares_usuarios
+setfacl -R -m u:www-data:rwX -m d:u:www-data:rwX -m d:u:$(id -u):rwX \
+    img/portadas_peliculas img/portadas_series img/avatares_usuarios
 ```
 
-> `www-data` es el usuario de Apache en Debian/Ubuntu y en las imágenes Docker oficiales de PHP/Apache. En otras distribuciones puede ser `apache` (Fedora/RHEL) o `http` (Arch).
+Esto da permiso de escritura al usuario del servidor web mediante ACL, también para los archivos que se creen después, sin quitarte la propiedad de las carpetas: tú sigues pudiendo ver, mover y borrar las imágenes sin `sudo`. Para comprobarlo: `getfacl img/portadas_peliculas` debe mostrar `user:www-data:rwx`.
+
+> - `www-data` (uid 33) es el usuario de Apache en Debian/Ubuntu y en las imágenes Docker basadas en ellas. En otras distribuciones puede ser `apache` (Fedora/RHEL) o `http` (Arch).
+> - **Si Apache corre en Docker** y en tu equipo no existe el usuario `www-data`, usa su uid en lugar del nombre: `u:33:rwX` y `d:u:33:rwX`.
+> - Si `setfacl` no está instalado: `sudo apt install acl`.
+> - Alternativa sin ACL (las carpetas pasan a ser del servidor web y tú necesitarás `sudo` para tocarlas): `sudo chown -R www-data:www-data img/portadas_peliculas img/portadas_series img/avatares_usuarios`
 
 ---
 
